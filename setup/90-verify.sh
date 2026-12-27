@@ -28,6 +28,8 @@ is_usb_max_current_on() { vcgencmd get_config usb_max_current_enable | grep -qx 
 is_power_stable() { vcgencmd get_throttled | grep -qx 'throttled=0x0'; }
 is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
+is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
+is_port_in_use() { ss -lntuH "sport = :$1" | grep -q .; }
 is_owned_by() { [[ "$(stat -c %U "$1")" == "$2" ]]; }
 
 check_boot() {
@@ -96,6 +98,14 @@ check_data_dirs() {
   done
 }
 
+check_samba() {
+  echo "Network share"
+  check "smbd running" systemctl is-active smbd
+  check "avahi-daemon running (mDNS announcement)" systemctl is-active avahi-daemon
+  check "share $SAMBA_SHARE defined" is_share_defined "$SAMBA_SHARE"
+  check "SMB listening on :445" is_port_in_use 445
+}
+
 # An interrupted module leaves a pending marker; the Pi can look healthy while a step is still owed.
 check_setup() {
   echo "Setup"
@@ -112,6 +122,7 @@ main() {
   check_tailscale
   check_casaos
   check_data_dirs
+  check_samba
   check_setup
 
   if [[ $has_any_check_failed == true ]]; then

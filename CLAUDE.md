@@ -29,7 +29,7 @@ sudo ./setup.sh verify               # read-only health check, changes nothing
 
 There is no test suite. `setup/90-verify.sh` is the closest thing: a read-only set of checks against a configured Pi.
 
-The owner has run the modules on their Pi (NVMe SSD) and `verify` passed there, except for the address check. `70-static-ip.sh` was rewritten after that run and has not been run on a device in its current form.
+The owner has run the modules on their Pi (NVMe SSD) and `verify` passed there, except for the address check. `70-static-ip.sh` was rewritten after that run, and `65-samba.sh` was added after it; treat both as unverified on a device until the owner confirms a run.
 
 ## Architecture
 
@@ -40,12 +40,13 @@ The owner has run the modules on their Pi (NVMe SSD) and `verify` passed there, 
 Things that span several files:
 
 - **Idempotent re-runs.** Every module must be safe to run again on a working Pi: check the current state first, `log_skip` and return when it already matches.
-- **Reboot gate and SSD gate.** `10-power.sh` and `20-ssd-boot.sh` call `request_reboot` (marker in `/run`, so the reboot clears it). `assert_system_settled` (`lib/assert.sh`) stops `40-tailscale.sh`, `50-casaos.sh` and `60-data-dirs.sh` while a reboot is pending or while the root filesystem is not on `SSD_DEVICE`. Without it a full run would install the services on the drive that is about to be removed. Any new module that installs software or writes data calls it too.
+- **Reboot gate and SSD gate.** `10-power.sh` and `20-ssd-boot.sh` call `request_reboot` (marker in `/run`, so the reboot clears it). `assert_system_settled` (`lib/assert.sh`) stops `40-tailscale.sh`, `50-casaos.sh`, `60-data-dirs.sh` and `65-samba.sh` while a reboot is pending or while the root filesystem is not on `SSD_DEVICE`. Without it a full run would install the services on the drive that is about to be removed. Any new module that installs software or writes data calls it too.
 - **Module order matters.** `power` runs before `ssd-boot` so the clone carries the `config.txt` change. Everything that installs software comes after `ssd-boot`. `70-static-ip.sh` runs after everything else that changes the system, because re-addressing `eth0` drops the SSH session the run usually comes in on.
 - **The clone is the only destructive step.** `20-ssd-boot.sh` refuses when the SSD has a mounted partition, and when it has any partition unless `SHOULD_WIPE_SSD=true`. `rpi-clone` is called with `-U` because the dispatcher closes stdin, so it cannot ask. Keep both guards.
 - **The boot order is staged, not written.** `rpi-eeprom-config --apply` takes effect during the next boot. Until then `rpi-eeprom-config` still prints the old value, so a re-run before the reboot applies it again; that is harmless.
 - **The static address is set the way `pi-router` sets its WAN address.** `apply_con_settings` (`lib/net.sh`, copied from `pi-router`) snapshots the connection's stored settings before and after `nmcli con mod` and only runs `nmcli con up` if they differ or the connection is down, so a re-run does not drop the network.
 - **Interrupted runs are finished by the next run.** A step that needs a follow-up calls `mark_pending` before it changes anything and `clear_pending` after the follow-up succeeds (`lib/state.sh`, markers in `/var/lib/pi-home`). `apply_con_settings` does this; `verify` fails while a marker is left. Use the same pattern for any new change-then-apply step.
+- **The SMB share does not own `smb.conf`.** CasaOS also writes Samba shares, so `65-samba.sh` keeps its share in `/etc/samba/smb.pi-home.conf` and only appends an `include` line to `smb.conf`. The file opens with a second `[global]` section for `map to guest`; Samba merges it. Discovery is smbd's own mDNS registration through avahi, so no avahi service file is written. Clients behind `pi-router` only see the announcement because `pi-router` runs an mDNS reflector (`55-mdns.sh` there).
 - **`verify` must finish its report.** `check` runs its command in the current shell, so a check must be a predicate that returns false, never a function that calls `die`.
 
 ## Code conventions
@@ -58,7 +59,7 @@ These were set by the owner and are enforced by review, and partly by `devtools/
 - **Module shape.** Small named functions plus a `main` at the bottom that reads as a table of contents.
 - **Helpers.** Output goes through `log_step` / `log_skip` / `log_warn` / `die`; preconditions through `assert_*`. Put a helper in `lib/` only when more than one module uses it.
 - **`if` formatting.** The body never sits on the `if` line, and an `if` block has an empty line before and after it unless it opens or closes the enclosing block. `devtools/format.sh` adds the empty lines and reports one-line `if` statements, but does not rewrite those. `then` stays on the `if` line (shfmt requires it).
-- **Secrets.** The Tailscale auth key is passed as `--auth-key=file:<path>` from a root-only temporary file, never as an argument value.
+- **Secrets.** The Tailscale auth key is passed as `--auth-key=file:<path>` from a root-only temporary file, and the Samba password goes to `smbpasswd -s` on stdin; neither is ever an argument value. Samba stores the password hashed, so a hash of the last applied one is kept in the state directory (`remember_secret`).
 - **Under `set -e`,** do not write `[[ cond ]] && action` as a statement; use `if`.
 
 ## Repository conventions

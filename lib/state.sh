@@ -47,3 +47,22 @@ get_reboot_reason() {
     echo "the kernel was upgraded"
   fi
 }
+
+# ---------- remembered secrets ----------
+
+get_sha256() { printf '%s' "$1" | sha256sum | cut -d ' ' -f 1; }
+
+# is_secret_applied <name> <secret>: true if this exact secret was recorded by remember_secret.
+is_secret_applied() {
+  local name=$1 secret=$2
+  has_file_content "$STATE_DIR/applied-$name.sha256" "$(get_sha256 "$secret")"
+}
+
+# remember_secret <name> <secret>: record a hash of the secret, readable by root only.
+remember_secret() {
+  local name=$1 secret=$2
+  (
+    umask 077
+    write_file "$STATE_DIR/applied-$name.sha256" "$(get_sha256 "$secret")"
+  )
+}

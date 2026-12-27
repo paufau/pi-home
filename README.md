@@ -14,6 +14,7 @@ Scripts that set up a Raspberry Pi 5 as the home server: the system runs from an
 | Remote access | Tailscale |
 | Apps | CasaOS (installs Docker), web UI on port 80 |
 | Data | `/mnt/data` with `media`, `downloads`, `private`, `backups` |
+| Network share | Samba share `data` for `/mnt/data`, announced over mDNS by avahi |
 
 ## Modules
 
@@ -27,10 +28,11 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `tailscale` | Installs Tailscale and joins the tailnet |
 | `casaos` | Installs CasaOS |
 | `data-dirs` | Creates the folders in `DATA_DIR` |
+| `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password |
 | `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
 
-`tailscale`, `casaos` and `data-dirs` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
+`tailscale`, `casaos`, `data-dirs` and `samba` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
 
 ## Deploying to a new Pi
 
@@ -60,11 +62,11 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
    The clone erases the SSD. If the SSD already has partitions, the module stops; set `SHOULD_WIPE_SSD=true` to let it erase them.
 
 5. Remove the flash drive and power the Pi on. It now runs from the SSD, and the scripts were cloned with the rest of the system. If you set `SHOULD_WIPE_SSD=true`, set it back to `false`.
-6. Install the services, create the data folders and set the static address:
+6. Install the services, create the data folders, share them and set the static address:
 
    ```bash
    cd pi-home
-   sudo ./setup.sh tailscale casaos data-dirs static-ip
+   sudo ./setup.sh tailscale casaos data-dirs samba static-ip
    ```
 
    With an empty `TAILSCALE_AUTHKEY`, the `tailscale` module prints a login link and waits until you open it.
@@ -93,8 +95,9 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 | CasaOS | `http://192.168.100.101` | `http://pihome` |
 | SSH | `ssh admin@192.168.100.101` | `ssh admin@pihome` |
 | Apps installed in CasaOS | `http://192.168.100.101:<port>` | `http://pihome:<port>` |
+| Network share | `smb://192.168.100.101/data` | `smb://pihome/data` |
 
-**At home.** The address works from any device on the ISP router's network and from the Wi-Fi networks of `pi-router`, which routes to it. `pihome.local` also works, but only for devices connected to the ISP router directly: mDNS does not cross `pi-router`.
+**At home.** The address works from any device on the ISP router's network and from the Wi-Fi networks of `pi-router`, which routes to it. `pihome.local` also works: on the Wi-Fi networks of `pi-router` it resolves because the router repeats mDNS (its `mdns` module).
 
 **Away from home.** Install Tailscale on the phone or laptop and log in to the same account as the Pi. The Pi is then reachable by its Tailscale name, with nothing opened on the ISP router. If the name does not resolve, MagicDNS is off in the tailnet; use the address printed by `tailscale ip -4` on the Pi instead.
 
@@ -103,3 +106,5 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 **Apps.** Each app installed from CasaOS gets its own port. Open it from its tile on the CasaOS dashboard, or see the port in the app's settings there.
 
 **Files.** The data folders are in `/mnt/data` on the Pi. In CasaOS they are under Files → Root → `mnt` → `data`.
+
+**Network share.** `/mnt/data` is shared over SMB as `data`. On a Mac, `pihome` appears in Finder under Network; on an iPhone, in Files → Browse → Shared; nothing has to be typed. On the Wi-Fi networks of `pi-router` this needs its `mdns` module. On Windows, open `\\192.168.100.101\data` in Explorer. With an empty `SAMBA_PASSWORD`, connect as a guest; otherwise log in as `DATA_OWNER` with that password.

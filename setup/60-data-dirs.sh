@@ -2,16 +2,6 @@
 # Creates the folders in $DATA_DIR.
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
-assert_data_dir_ready() {
-  if ! id -u "$DATA_OWNER" >/dev/null 2>&1; then
-    die "user $DATA_OWNER does not exist (DATA_OWNER)"
-  fi
-
-  if [[ "$SHOULD_REQUIRE_DATA_MOUNT" == true ]] && ! mountpoint -q "$DATA_DIR"; then
-    die "nothing is mounted at $DATA_DIR (SHOULD_REQUIRE_DATA_MOUNT=true)"
-  fi
-}
-
 # An existing folder keeps its owner and mode.
 create_data_dir() {
   local path=$1
