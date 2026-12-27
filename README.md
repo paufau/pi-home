@@ -10,7 +10,7 @@ Scripts that set up a Raspberry Pi 5 as the home server: the system runs from an
 | System drive | the SSD in `SSD_DEVICE`, cloned from the drive the Pi was first started from |
 | Boot order | `BOOT_ORDER` in the bootloader EEPROM (`0xf416`: NVMe, then SD card, then USB) |
 | Power | `usb_max_current_enable=1` in `/boot/firmware/config.txt` |
-| Address | reserved for the Pi in the ISP router's DHCP settings (`LAN_ADDR`); the Pi itself stays on DHCP |
+| `eth0` | static `192.168.100.101/24`, gateway `192.168.100.1`, DNS `8.8.8.8, 8.8.4.4` (NetworkManager) |
 | Remote access | Tailscale |
 | Apps | CasaOS (installs Docker), web UI on port 80 |
 | Data | `/mnt/data` with `media`, `downloads`, `private`, `backups` |
@@ -24,10 +24,10 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `system` | `apt update` and `full-upgrade`, timezone, locale |
 | `power` | Sets `usb_max_current_enable=1`. Skipped when `SHOULD_ENABLE_USB_MAX_CURRENT=false` |
 | `ssd-boot` | Sets the bootloader boot order and clones the running system to the SSD with [rpi-clone](https://github.com/geerlingguy/rpi-clone). Skipped when `SSD_DEVICE` is empty |
-| `static-ip` | Changes nothing. Prints the MAC address to reserve `LAN_ADDR` for, and whether the Pi already has that address |
 | `tailscale` | Installs Tailscale and joins the tailnet |
 | `casaos` | Installs CasaOS |
 | `data-dirs` | Creates the folders in `DATA_DIR` |
+| `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
 
 `tailscale`, `casaos` and `data-dirs` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
@@ -43,7 +43,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
    cd pi-home
    ```
 
-3. Create `.env`. Check `SSD_DEVICE` against `lsblk`, and set `LAN_ADDR` and `DATA_OWNER`:
+3. Create `.env`. Check `SSD_DEVICE` against `lsblk`, and set `DATA_OWNER` and the `LAN_*` values. Pick a `LAN_ADDR` outside the ISP router's DHCP pool, so the router never hands the same address to another device:
 
    ```bash
    cp .env.example .env
@@ -60,32 +60,29 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
    The clone erases the SSD. If the SSD already has partitions, the module stops; set `SHOULD_WIPE_SSD=true` to let it erase them.
 
 5. Remove the flash drive and power the Pi on. It now runs from the SSD, and the scripts were cloned with the rest of the system. If you set `SHOULD_WIPE_SSD=true`, set it back to `false`.
-6. Reserve the address in the ISP router. This prints the MAC address and the address to reserve:
+6. Install the services, create the data folders and set the static address:
 
    ```bash
    cd pi-home
-   sudo ./setup.sh static-ip
-   ```
-
-7. Install the services and create the data folders:
-
-   ```bash
-   sudo ./setup.sh tailscale casaos data-dirs
+   sudo ./setup.sh tailscale casaos data-dirs static-ip
    ```
 
    With an empty `TAILSCALE_AUTHKEY`, the `tailscale` module prints a login link and waits until you open it.
 
-8. Check the result:
+   The `static-ip` module runs last because it changes the address of `eth0`. If you are connected over SSH on the old address, the session drops at that point and the change still completes.
+
+7. Reconnect on the static address and check the result:
 
    ```bash
+   cd pi-home
    sudo ./setup.sh verify
    ```
 
-`sudo ./setup.sh` with no arguments runs every module in the same order. On a Pi that still runs from the flash drive it stops after `static-ip`, because the next modules wait for the system to run from the SSD. Power off, remove the flash drive, power on and run the command again.
+`sudo ./setup.sh` with no arguments runs every module in the same order. On a Pi that still runs from the flash drive it stops after `ssd-boot`, because the next modules wait for the system to run from the SSD. Power off, remove the flash drive, power on and run the command again.
 
 In `.env`, write one `NAME=value` per line. Values are read literally, and a comment must be on its own line.
 
-Every module is safe to run again. A re-run with unchanged settings changes nothing.
+Every module is safe to run again. A re-run with unchanged settings changes nothing and leaves `eth0` alone.
 
 ## Accessing the services
 

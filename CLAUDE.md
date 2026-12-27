@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Bash scripts that provision a Raspberry Pi 5 (Raspberry Pi OS Lite, Debian 13 trixie) as the home server: move the system from the first-boot drive to an SSD, raise the USB current limit, install Tailscale and CasaOS, create the data folders. `README.md` has the module table and the deployment steps.
 
-The repository has the same layout, helpers and conventions as its sibling `../pi-router` (the Wi-Fi router Pi). `lib/log.sh`, `lib/fs.sh`, `lib/state.sh`, `setup.sh`, `devtools/` and `.githooks/` started as copies from there; keep shared helpers in step when changing one.
+The repository has the same layout, helpers and conventions as its sibling `../pi-router` (the Wi-Fi router Pi). `lib/log.sh`, `lib/fs.sh`, `lib/state.sh`, the NetworkManager part of `lib/net.sh`, `setup.sh`, `devtools/` and `.githooks/` started as copies from there; keep shared helpers in step when changing one.
 
-The scripts run on the Pi as root. They cannot be run on the development Mac: they call `apt-get`, `lsblk`, `findmnt`, `rpi-eeprom-config`, `vcgencmd`, `systemctl`.
+The scripts run on the Pi as root. They cannot be run on the development Mac: they call `apt-get`, `lsblk`, `findmnt`, `rpi-eeprom-config`, `vcgencmd`, `systemctl`, `nmcli`.
 
 ## Commands
 
@@ -29,7 +29,7 @@ sudo ./setup.sh verify               # read-only health check, changes nothing
 
 There is no test suite. `setup/90-verify.sh` is the closest thing: a read-only set of checks against a configured Pi.
 
-No module has been run on a device yet. Treat anything that depends on the behaviour of an outside tool (`rpi-clone`, `rpi-eeprom-config --apply`, the Tailscale and CasaOS installers) as unverified until it has been.
+The owner has run the modules on their Pi (NVMe SSD) and `verify` passed there, except for the address check. `70-static-ip.sh` was rewritten after that run and has not been run on a device in its current form.
 
 ## Architecture
 
@@ -41,11 +41,11 @@ Things that span several files:
 
 - **Idempotent re-runs.** Every module must be safe to run again on a working Pi: check the current state first, `log_skip` and return when it already matches.
 - **Reboot gate and SSD gate.** `10-power.sh` and `20-ssd-boot.sh` call `request_reboot` (marker in `/run`, so the reboot clears it). `assert_system_settled` (`lib/assert.sh`) stops `40-tailscale.sh`, `50-casaos.sh` and `60-data-dirs.sh` while a reboot is pending or while the root filesystem is not on `SSD_DEVICE`. Without it a full run would install the services on the drive that is about to be removed. Any new module that installs software or writes data calls it too.
-- **Module order matters.** `power` runs before `ssd-boot` so the clone carries the `config.txt` change. Everything that installs software comes after `ssd-boot`.
+- **Module order matters.** `power` runs before `ssd-boot` so the clone carries the `config.txt` change. Everything that installs software comes after `ssd-boot`. `70-static-ip.sh` runs after everything else that changes the system, because re-addressing `eth0` drops the SSH session the run usually comes in on.
 - **The clone is the only destructive step.** `20-ssd-boot.sh` refuses when the SSD has a mounted partition, and when it has any partition unless `SHOULD_WIPE_SSD=true`. `rpi-clone` is called with `-U` because the dispatcher closes stdin, so it cannot ask. Keep both guards.
 - **The boot order is staged, not written.** `rpi-eeprom-config --apply` takes effect during the next boot. Until then `rpi-eeprom-config` still prints the old value, so a re-run before the reboot applies it again; that is harmless.
-- **The static address is not set on the Pi.** It is a DHCP reservation in the ISP router. `30-static-ip.sh` only reports; `LAN_ADDR` exists so that it and `verify` can compare.
-- **Interrupted runs.** `lib/state.sh` has `mark_pending` / `clear_pending` (markers in `/var/lib/pi-home`) for a change that needs a follow-up step. No module needs it yet; use it for any new change-then-apply step.
+- **The static address is set the way `pi-router` sets its WAN address.** `apply_con_settings` (`lib/net.sh`, copied from `pi-router`) snapshots the connection's stored settings before and after `nmcli con mod` and only runs `nmcli con up` if they differ or the connection is down, so a re-run does not drop the network.
+- **Interrupted runs are finished by the next run.** A step that needs a follow-up calls `mark_pending` before it changes anything and `clear_pending` after the follow-up succeeds (`lib/state.sh`, markers in `/var/lib/pi-home`). `apply_con_settings` does this; `verify` fails while a marker is left. Use the same pattern for any new change-then-apply step.
 - **`verify` must finish its report.** `check` runs its command in the current shell, so a check must be a predicate that returns false, never a function that calls `die`.
 
 ## Code conventions

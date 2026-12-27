@@ -20,7 +20,9 @@ check() {
 
 # get_disk runs in a subshell, so a missing SSD fails this check instead of ending the report.
 is_root_on_ssd() { is_root_on_disk "$(get_disk "$SSD_DEVICE")"; }
-has_iface_addr() { [[ "$(get_iface_addr "$1")" == "$2" ]]; }
+has_iface_addr() { ip -4 -o addr show dev "$1" | grep -qF " $2 "; }
+is_default_route_via() { ip route show default | grep -q "dev $1"; }
+has_no_pending_work() { ! compgen -G "$STATE_DIR/pending-*"; }
 is_usb_max_current_on() { vcgencmd get_config usb_max_current_enable | grep -qx 'usb_max_current_enable=1'; }
 # throttled=0x0: no under-voltage and no throttling since boot.
 is_power_stable() { vcgencmd get_throttled | grep -qx 'throttled=0x0'; }
@@ -56,7 +58,12 @@ check_power() {
 
 check_network() {
   echo "Network"
-  check "$LAN_IFACE has $LAN_ADDR" has_iface_addr "$LAN_IFACE" "$LAN_ADDR"
+  check "default route via $LAN_IFACE" is_default_route_via "$LAN_IFACE"
+
+  if [[ "$LAN_MODE" == static ]]; then
+    check "$LAN_IFACE has $LAN_ADDR" has_iface_addr "$LAN_IFACE" "$LAN_ADDR"
+  fi
+
   check "internet reachable (ping 8.8.8.8)" is_internet_reachable
 }
 
@@ -89,6 +96,12 @@ check_data_dirs() {
   done
 }
 
+# An interrupted module leaves a pending marker; the Pi can look healthy while a step is still owed.
+check_setup() {
+  echo "Setup"
+  check "no unfinished setup steps (rerun the modules if this fails)" has_no_pending_work
+}
+
 main() {
   load_config
   assert_root
@@ -99,6 +112,7 @@ main() {
   check_tailscale
   check_casaos
   check_data_dirs
+  check_setup
 
   if [[ $has_any_check_failed == true ]]; then
     exit 1
