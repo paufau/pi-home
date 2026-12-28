@@ -57,14 +57,3 @@ assert_system_settled() {
   assert_no_reboot_pending
   assert_running_from_ssd
 }
-
-# The owner exists and, when required, the data filesystem is mounted: nothing lands on the root disk by mistake.
-assert_data_dir_ready() {
-  if ! id -u "$DATA_OWNER" >/dev/null 2>&1; then
-    die "user $DATA_OWNER does not exist (DATA_OWNER)"
-  fi
-
-  if [[ "$SHOULD_REQUIRE_DATA_MOUNT" == true ]] && ! mountpoint -q "$DATA_DIR"; then
-    die "nothing is mounted at $DATA_DIR (SHOULD_REQUIRE_DATA_MOUNT=true)"
-  fi
-}

@@ -6,7 +6,7 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$LIB_DIR")"
 
 # shellcheck disable=SC1090
-for helper in log assert fs state disk net; do source "$LIB_DIR/$helper.sh"; done
+for helper in log assert fs state disk net data immich; do source "$LIB_DIR/$helper.sh"; done
 unset helper
 
 # load_env_file <file>: read NAME=value lines literally. Unlike `source`, nothing in a value is

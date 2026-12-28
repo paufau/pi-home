@@ -30,6 +30,7 @@ is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
 is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
 is_port_in_use() { ss -lntuH "sport = :$1" | grep -q .; }
+is_immich_upload_dir_applied() { [[ "$(get_file_var "$IMMICH_ENV" UPLOAD_LOCATION)" == "$(get_immich_upload_dir)" ]]; }
 is_owned_by() { [[ "$(stat -c %U "$1")" == "$2" ]]; }
 
 check_boot() {
@@ -98,6 +99,27 @@ check_data_dirs() {
   done
 }
 
+check_immich() {
+  local upload_dir external_dir
+
+  if [[ -z "$IMMICH_UPLOAD_DIR" ]]; then
+    return 0
+  fi
+
+  upload_dir="$(get_immich_upload_dir)"
+
+  echo "Immich"
+  check "server running" is_immich_service_running immich-server
+  check "database running" is_immich_service_running database
+  check "listening on :2283" is_port_in_use 2283
+  check "uploads go to $upload_dir" is_immich_upload_dir_applied
+  check "$upload_dir exists" test -d "$upload_dir"
+
+  for external_dir in $IMMICH_EXTERNAL_DIRS; do
+    check "external folder $DATA_DIR/$external_dir exists" test -d "$DATA_DIR/$external_dir"
+  done
+}
+
 check_samba() {
   echo "Network share"
   check "smbd running" systemctl is-active smbd
@@ -122,6 +144,7 @@ main() {
   check_tailscale
   check_casaos
   check_data_dirs
+  check_immich
   check_samba
   check_setup
 

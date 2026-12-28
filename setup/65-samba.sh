@@ -98,11 +98,6 @@ main() {
   assert_var_set SAMBA_SHARE DATA_DIR DATA_OWNER
   assert_system_settled
   assert_data_dir_ready
-
-  if [[ ! -d "$DATA_DIR" ]]; then
-    die "$DATA_DIR does not exist: run the data-dirs module first"
-  fi
-
   install_packages samba avahi-daemon
   write_share_config
   include_share_config
