@@ -27,7 +27,8 @@ is_usb_max_current_on() { vcgencmd get_config usb_max_current_enable | grep -qx 
 # throttled=0x0: no under-voltage and no throttling since boot.
 is_power_stable() { vcgencmd get_throttled | grep -qx 'throttled=0x0'; }
 is_pcie_gen3_active() { grep -qs '^8\.0 GT/s' /sys/bus/pci/devices/*/current_link_speed; }
-has_no_pcie_errors() { ! dmesg | grep -q 'AER:'; }
+# "AER: enabled with IRQ" is logged on every boot; only the error reports count.
+has_no_pcie_errors() { ! dmesg | grep -qiE 'AER: .*error'; }
 is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
 is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
