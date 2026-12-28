@@ -126,8 +126,12 @@ Uploads go to `/mnt/data/Photos/Immich`. Do not rename or delete files there by 
 1. `sudo ./setup.sh immich`
 2. Follow the printed steps.
 3. Open `http://192.168.100.101:2283` and create the admin account.
-4. Immich: **Administration → Settings → Storage Template** → on.
-5. Phone app: server URL `http://192.168.100.101:2283`.
+4. Immich: **Administration → Users** → edit the user → **Storage label**: a short name, for example `pavel`.
+5. Immich: **Administration → Settings → Storage Template** → on, template `{{y}}/{{y}}-{{MM}}/{{filename}}`.
+6. Immich: **Administration → Jobs → Storage Template Migration** → run. Needed only if photos were uploaded before step 5.
+7. Phone app: server URL `http://192.168.100.101:2283`.
+
+Photos are then stored as `/mnt/data/Photos/Immich/library/pavel/2026/2026-12/IMG_0001.jpg`.
 
 ### Adding an external library
 
