@@ -7,9 +7,9 @@ main() {
   local request=${SSH_ORIGINAL_COMMAND:-}
   local name text
 
-  # The n8n SSH node puts "cd <working directory> && " in front of the command.
-  if [[ "$request" == "cd "*" && "* ]]; then
-    request="${request#cd * && }"
+  # The n8n SSH node puts "cd <working directory> ; " in front of the command.
+  if [[ "$request" == "cd "*" ; "* ]]; then
+    request="${request#cd * ; }"
   fi
 
   name="${request%% *}"

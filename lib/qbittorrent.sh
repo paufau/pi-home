@@ -35,10 +35,9 @@ close_qbittorrent_session() {
 }
 
 # open_qbittorrent_session: log in with QBITTORRENT_USER and QBITTORRENT_PASSWORD; false if refused.
-# Not for a subshell: it sets qbittorrent_cookies.
+# Not for a subshell: it sets qbittorrent_cookies. The caller's EXIT trap calls close_qbittorrent_session.
 open_qbittorrent_session() {
   qbittorrent_cookies="$(mktemp)"
-  trap close_qbittorrent_session EXIT
 
   if ! printf '%s' "$QBITTORRENT_PASSWORD" | curl -fsS --max-time 15 -o /dev/null -c "$qbittorrent_cookies" \
     --data-urlencode "username=$QBITTORRENT_USER" --data-urlencode "password@-" \

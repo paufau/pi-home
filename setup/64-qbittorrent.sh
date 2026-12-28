@@ -39,6 +39,7 @@ print_password_steps() {
 apply_preferences() {
   local wanted_preferences
 
+  trap close_qbittorrent_session EXIT
   assert_qbittorrent_session
 
   if has_wanted_qbittorrent_preferences; then

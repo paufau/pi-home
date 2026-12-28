@@ -174,6 +174,7 @@ check_automations() {
   check "n8n key runs only the helpers, as $DATA_OWNER" is_n8n_key_authorized
   check "Telegram accepts TELEGRAM_BOT_TOKEN" is_telegram_token_valid
   check "flow torrent-add published (its form answers)" is_torrent_form_up
+  check "n8n builds its links with $(get_n8n_public_url)" is_n8n_url_set
 }
 
 # An interrupted module leaves a pending marker; the Pi can look healthy while a step is still owed.
@@ -185,6 +186,7 @@ check_setup() {
 main() {
   load_config
   assert_root
+  trap close_qbittorrent_session EXIT
 
   check_boot
   check_power

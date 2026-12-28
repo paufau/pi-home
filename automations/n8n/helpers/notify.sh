@@ -16,7 +16,9 @@ main() {
     die "nothing to send"
   fi
 
-  call_telegram sendMessage --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text"
+  if ! call_telegram sendMessage --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text"; then
+    die "Telegram refused the message: write to the bot first, and TELEGRAM_CHAT_ID must be your id, not the bot's"
+  fi
 }
 
 main "$@"

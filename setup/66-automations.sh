@@ -103,7 +103,11 @@ print_steps() {
     print_step ".env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID"
   fi
 
-  print_step "http://$(get_lan_ip):$N8N_PORT/form/torrent"
+  if ! is_n8n_url_set; then
+    print_step "CasaOS: n8n > Settings > Environment variables > Add: $N8N_URL_VAR = $(get_n8n_public_url) > Save"
+  fi
+
+  print_step "$(get_n8n_public_url)form/torrent"
 }
 
 main() {
