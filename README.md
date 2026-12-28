@@ -100,6 +100,8 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 | Apps installed in CasaOS | `http://192.168.100.101:<port>` | `http://pihome:<port>` |
 | Network share | `smb://192.168.100.101/data` | `smb://pihome/data` |
 
+**One name everywhere.** `http://pihome` (`http://pihome:2283` for Immich) works on the Wi-Fi networks of `pi-router` and through Tailscale, so an app set to it needs no change when you leave home. On the Wi-Fi networks the name comes from Pi-hole (`PIHOLE_LOCAL_HOSTS` in the `pi-router` `.env`). `pihome.local` works only at home.
+
 **At home.** The address works from any device on the ISP router's network and from the Wi-Fi networks of `pi-router`, which routes to it. `pihome.local` also works: on the Wi-Fi networks of `pi-router` it resolves because the router repeats mDNS (its `mdns` module).
 
 **Away from home.** Install Tailscale on the phone or laptop and log in to the same account as the Pi. The Pi is then reachable by its Tailscale name, with nothing opened on the ISP router. If the name does not resolve, MagicDNS is off in the tailnet; use the address printed by `tailscale ip -4` on the Pi instead.
@@ -129,7 +131,7 @@ Uploads go to `/mnt/data/Photos/Immich`. Do not rename or delete files there by 
 4. Immich: **Administration → Users** → edit the user → **Storage label**: a short name, for example `pavel`.
 5. Immich: **Administration → Settings → Storage Template** → on, template `{{y}}/{{y}}-{{MM}}/{{filename}}`.
 6. Immich: **Administration → Jobs → Storage Template Migration** → run. Needed only if photos were uploaded before step 5.
-7. Phone app: server URL `http://192.168.100.101:2283`.
+7. Phone app: server URL `http://pihome:2283`.
 
 Photos are then stored as `/mnt/data/Photos/Immich/library/pavel/2026/2026-12/IMG_0001.jpg`.
 
