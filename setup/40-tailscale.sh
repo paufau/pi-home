@@ -2,6 +2,8 @@
 # Installs Tailscale and joins the tailnet.
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
+FORWARDING_FILE=/etc/sysctl.d/99-tailscale-forward.conf
+
 install_tailscale() {
   if has_command tailscale; then
     log_skip "Tailscale already installed"
@@ -44,6 +46,36 @@ connect_tailscale() {
   tailscale up
 }
 
+# Routing other machines' traffic needs forwarding. Docker turns the IPv4 one on too, but only while it runs.
+enable_forwarding() {
+  write_file "$FORWARDING_FILE" "net.ipv4.ip_forward=1
+net.ipv6.conf.all.forwarding=1"
+  sysctl -q -p "$FORWARDING_FILE"
+}
+
+advertise_routes() {
+  local wanted_routes
+  wanted_routes="$(get_wanted_routes)"
+
+  if [[ "$(get_advertised_routes)" == "$wanted_routes" ]]; then
+    log_skip "advertised routes unchanged (${wanted_routes:-none})"
+    return 0
+  fi
+
+  if [[ -n "$wanted_routes" ]]; then
+    enable_forwarding
+  fi
+
+  log_step "advertise routes: ${wanted_routes:-none}"
+  tailscale set \
+    --advertise-exit-node="$SHOULD_ADVERTISE_EXIT_NODE" \
+    --advertise-routes="$(to_route_list "$TAILSCALE_ADVERTISE_ROUTES")"
+
+  if [[ -n "$wanted_routes" ]]; then
+    log_warn "Tailscale admin console: Machines > this machine > Edit route settings > approve"
+  fi
+}
+
 main() {
   load_config
   assert_root
@@ -51,6 +83,7 @@ main() {
 
   install_tailscale
   connect_tailscale
+  advertise_routes
 }
 
 main

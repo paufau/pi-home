@@ -58,11 +58,25 @@ assert_env_complete() {
 }
 
 # Settings that may be left out of .env: a missing one is empty, which switches its feature off.
-OPTIONAL_SETTINGS=(IMMICH_UPLOAD_DIR IMMICH_EXTERNAL_DIRS SAMBA_SHARE SAMBA_PASSWORD)
+# A missing SHOULD_* flag is false.
+OPTIONAL_SETTINGS=(
+  IMMICH_UPLOAD_DIR IMMICH_EXTERNAL_DIRS
+  SAMBA_SHARE SAMBA_PASSWORD
+  SHOULD_ADVERTISE_EXIT_NODE TAILSCALE_ADVERTISE_ROUTES
+)
 
 set_optional_defaults() {
-  local name
-  for name in "${OPTIONAL_SETTINGS[@]}"; do printf -v "$name" '%s' ''; done
+  local name value
+
+  for name in "${OPTIONAL_SETTINGS[@]}"; do
+    value=""
+
+    if [[ "$name" == SHOULD_* ]]; then
+      value=false
+    fi
+
+    printf -v "$name" '%s' "$value"
+  done
 }
 
 # .env is the only config file. It is parsed, never executed.

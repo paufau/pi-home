@@ -48,3 +48,27 @@ apply_con_settings() {
 is_tailscale_connected() {
   tailscale status --peers=false --json 2>/dev/null | grep -q '"BackendState": *"Running"'
 }
+
+# An exit node is advertised as the two default routes.
+TAILSCALE_EXIT_ROUTES=0.0.0.0/0,::/0
+
+# to_route_list <routes...>: comma- or space-separated routes as one sorted comma-separated list.
+to_route_list() { tr ', ' '\n\n' <<<"$*" | grep . | sort | paste -sd, - || true; }
+
+# The routes .env asks this machine to advertise.
+get_wanted_routes() {
+  local routes=$TAILSCALE_ADVERTISE_ROUTES
+
+  if [[ "$SHOULD_ADVERTISE_EXIT_NODE" == true ]]; then
+    routes+=",$TAILSCALE_EXIT_ROUTES"
+  fi
+
+  to_route_list "$routes"
+}
+
+# The routes it advertises now, in the same form.
+get_advertised_routes() {
+  local routes
+  routes="$(tailscale debug prefs 2>/dev/null | tr -d ' \n' | grep -o '"AdvertiseRoutes":\[[^]]*' | grep -oE '[0-9a-fA-F.:]+/[0-9]+' || true)"
+  to_route_list "$routes"
+}

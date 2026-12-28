@@ -30,7 +30,9 @@ is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
 is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
 is_port_in_use() { ss -lntuH "sport = :$1" | grep -q .; }
-is_immich_upload_dir_applied() { [[ "$(get_file_var "$IMMICH_ENV" UPLOAD_LOCATION)" == "$(get_immich_upload_dir)" ]]; }
+is_forwarding_on() { grep -qx 1 /proc/sys/net/ipv4/ip_forward; }
+has_wanted_routes() { [[ "$(get_advertised_routes)" == "$(get_wanted_routes)" ]]; }
+is_container_running() { [[ "$(docker container inspect -f '{{.State.Running}}' "$1")" == true ]]; }
 is_owned_by() { [[ "$(stat -c %U "$1")" == "$2" ]]; }
 
 check_boot() {
@@ -75,6 +77,11 @@ check_tailscale() {
   check "tailscaled running" systemctl is-active tailscaled
   check "tailscaled enabled" systemctl is-enabled tailscaled
   check "connected to the tailnet" is_tailscale_connected
+  check "advertised routes: $(get_wanted_routes)" has_wanted_routes
+
+  if [[ -n "$(get_wanted_routes)" ]]; then
+    check "ip_forward=1" is_forwarding_on
+  fi
 }
 
 check_casaos() {
@@ -100,24 +107,21 @@ check_data_dirs() {
 }
 
 check_immich() {
-  local upload_dir external_dir
+  local mounts host_path container_path
 
   if [[ -z "$IMMICH_UPLOAD_DIR" ]]; then
     return 0
   fi
 
-  upload_dir="$(get_immich_upload_dir)"
+  mounts="$(get_immich_mounts)"
 
   echo "Immich"
-  check "server running" is_immich_service_running immich-server
-  check "database running" is_immich_service_running database
+  check "$IMMICH_CONTAINER running" is_container_running "$IMMICH_CONTAINER"
   check "listening on :2283" is_port_in_use 2283
-  check "uploads go to $upload_dir" is_immich_upload_dir_applied
-  check "$upload_dir exists" test -d "$upload_dir"
 
-  for external_dir in $IMMICH_EXTERNAL_DIRS; do
-    check "external folder $DATA_DIR/$external_dir exists" test -d "$DATA_DIR/$external_dir"
-  done
+  while read -r host_path container_path; do
+    check "volume $host_path -> $container_path" has_mount "$mounts" "$host_path" "$container_path"
+  done < <(get_immich_volumes)
 }
 
 check_samba() {

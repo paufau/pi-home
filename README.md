@@ -14,7 +14,7 @@ Scripts that set up a Raspberry Pi 5 as the home server: the system runs from an
 | Remote access | Tailscale |
 | Apps | CasaOS (installs Docker), web UI on port 80 |
 | Data | `/mnt/data` with `Downloads`, `Photos`, `Music`, `Files`, `Documents` |
-| Photos | Immich from its official compose file in `/opt/immich`, web UI on port 2283, uploads in `/mnt/data/Photos/Immich` |
+| Photos | Immich from the CasaOS store, web UI on port 2283, uploads in `/mnt/data/Photos/Immich` |
 | Network share | Samba share `data` for `/mnt/data`, announced over mDNS by avahi |
 
 ## Modules
@@ -26,10 +26,10 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `system` | `apt update` and `full-upgrade`, timezone, locale |
 | `power` | Sets `usb_max_current_enable=1`. Skipped when `SHOULD_ENABLE_USB_MAX_CURRENT=false` |
 | `ssd-boot` | Sets the bootloader boot order and clones the running system to the SSD with [rpi-clone](https://github.com/geerlingguy/rpi-clone). Skipped when `SSD_DEVICE` is empty |
-| `tailscale` | Installs Tailscale and joins the tailnet |
+| `tailscale` | Installs Tailscale and joins the tailnet. Advertises the Pi as an exit node (`SHOULD_ADVERTISE_EXIT_NODE`) and as a router for `TAILSCALE_ADVERTISE_ROUTES`; both are off by default |
 | `casaos` | Installs CasaOS |
 | `data-dirs` | Creates the folders in `DATA_DIR` |
-| `immich` | Installs Immich with uploads in `IMMICH_UPLOAD_DIR` and mounts `IMMICH_EXTERNAL_DIRS` into it. Skipped when `IMMICH_UPLOAD_DIR` is empty |
+| `immich` | Creates the Immich folders and prints the volumes to set in the CasaOS app. Skipped when `IMMICH_UPLOAD_DIR` is empty |
 | `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password. Skipped when `SAMBA_SHARE` is empty |
 | `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
@@ -84,7 +84,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 
 `sudo ./setup.sh` with no arguments runs every module in the same order. On a Pi that still runs from the flash drive it stops after `ssd-boot`, because the next modules wait for the system to run from the SSD. Power off, remove the flash drive, power on and run the command again.
 
-In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the `IMMICH_*` and `SAMBA_*` ones: without them Immich is not installed and nothing is shared. Values are read literally, and a comment must be on its own line.
+In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the optional ones: without `IMMICH_*` the `immich` module is skipped, without `SAMBA_*` nothing is shared, and without the two Tailscale routing settings nothing is advertised. Values are read literally, and a comment must be on its own line.
 
 Every module is safe to run again. A re-run with unchanged settings changes nothing and leaves `eth0` alone.
 
@@ -112,30 +112,35 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 
 **Network share.** `/mnt/data` is shared over SMB as `data`. On a Mac, `pihome` appears in Finder under Network; on an iPhone, in Files → Browse → Shared; nothing has to be typed. On the Wi-Fi networks of `pi-router` this needs its `mdns` module. On Windows, open `\\192.168.100.101\data` in Explorer. With an empty `SAMBA_PASSWORD`, connect as a guest; otherwise log in as `DATA_OWNER` with that password.
 
+## Exit node and subnet router
+
+1. `.env`: `SHOULD_ADVERTISE_EXIT_NODE=true` and/or `TAILSCALE_ADVERTISE_ROUTES=192.168.100.0/24`.
+2. `sudo ./setup.sh tailscale`
+3. Tailscale admin console: **Machines → pihome → Edit route settings** → approve.
+4. Exit node, on the phone or laptop: Tailscale → **Exit node → pihome**.
+
 ## Photos in Immich
 
-The first visit to `http://192.168.100.101:2283` creates the admin account; the phone app takes the same address as its server URL. Do not also install Immich from the CasaOS store: both would use port 2283.
+Uploads go to `/mnt/data/Photos/Immich`. Do not rename or delete files there by hand.
 
-Uploads are in `/mnt/data/Photos/Immich`, so the network share shows them. For readable folder names, turn on **Administration → Settings → Storage Template**. Do not rename or delete files there by hand; do it in Immich.
+1. `sudo ./setup.sh immich`
+2. Follow the printed steps.
+3. Open `http://192.168.100.101:2283` and create the admin account.
+4. Immich: **Administration → Settings → Storage Template** → on.
+5. Phone app: server URL `http://192.168.100.101:2283`.
 
-To upgrade Immich, delete `/opt/immich/docker-compose.yml` and `/opt/immich/example.env` and run the module again.
+### Adding an external library
 
-### Adding a folder as an external library
+1. Copy the folder into `/mnt/data`, for example `Photos/Trip2026`. No spaces in the name.
+2. `.env`: `IMMICH_EXTERNAL_DIRS=Photos/Trip2026`. Separate several folders with spaces.
+3. `sudo ./setup.sh immich`
+4. Follow the printed steps.
+5. Immich: **Administration → External Libraries → Create Library**.
+6. Add the import path `/mnt/data/Photos/Trip2026`.
+7. **Scan**.
 
-An external library is a folder Immich shows without moving or changing its files. Use it for photos you copy to the Pi yourself.
+### Removing an external library
 
-1. Put the folder in `/mnt/data`, for example `Photos/Trip2026`, through the network share. The name must not contain spaces.
-2. Add it to `IMMICH_EXTERNAL_DIRS` in `.env`: `IMMICH_EXTERNAL_DIRS=Photos/Trip2026 Photos/Scans`.
-3. Apply it. This restarts Immich with the folder mounted read-only; a folder that does not exist yet is created:
-
-   ```bash
-   sudo ./setup.sh immich
-   ```
-
-4. In Immich, open **Administration → External Libraries → Create Library** and pick the user who should own the photos.
-5. In the new library, add an import path. It is the same path as on the Pi: `/mnt/data/Photos/Trip2026`.
-6. Choose **Scan**. The photos appear in that user's timeline.
-
-Files added later appear after the next scheduled scan (**Administration → Settings → External Library**) or when you choose **Scan**.
-
-To remove a folder from Immich, delete the library in Immich, take the folder out of `IMMICH_EXTERNAL_DIRS` and run the module again. The files stay on the Pi.
+1. Immich: delete the library.
+2. `.env`: take the folder out of `IMMICH_EXTERNAL_DIRS`.
+3. CasaOS: **Immich → Settings → immich-server → Volumes** → delete the volume → **Save**.

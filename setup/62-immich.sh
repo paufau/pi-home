@@ -1,95 +1,15 @@
 #!/usr/bin/env bash
-# Immich from its official docker compose file, with uploads and external libraries in $DATA_DIR.
+# Creates the Immich folders in $DATA_DIR and prints the volumes to set in the CasaOS app.
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
-IMMICH_RELEASE_URL=https://github.com/immich-app/immich/releases/latest/download
-IMMICH_COMPOSE="$IMMICH_DIR/docker-compose.yml"
-IMMICH_EXAMPLE_ENV="$IMMICH_DIR/example.env"
-IMMICH_OVERRIDE="$IMMICH_DIR/docker-compose.override.yml"
-# The name the compose file gives the server container.
-IMMICH_SERVER_CONTAINER=immich_server
-IMMICH_RECREATE=immich-recreate
-IMMICH_PULL=immich-pull
+step_number=0
 
-get_random_password() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
-
-# get_container_project_dir <container>: the compose project directory it was created from; empty if there is no such container.
-get_container_project_dir() {
-  docker container inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$1" 2>/dev/null || true
+print_step() {
+  step_number=$((step_number + 1))
+  log_warn "$step_number. $*"
 }
 
-# For example one installed from the CasaOS store: it holds the same container names and port.
-assert_no_other_immich() {
-  local project_dir
-  project_dir="$(get_container_project_dir "$IMMICH_SERVER_CONTAINER")"
-
-  if [[ -n "$project_dir" && "$project_dir" != "$IMMICH_DIR" ]]; then
-    die "another Immich is installed (from $project_dir): uninstall it first"
-  fi
-}
-
-# Downloaded once: an upgrade is deliberate.
-download_compose_files() {
-  if [[ -f "$IMMICH_COMPOSE" && -f "$IMMICH_EXAMPLE_ENV" ]]; then
-    return 0
-  fi
-
-  log_step "download the Immich compose file"
-  mark_pending "$IMMICH_RECREATE"
-  mark_pending "$IMMICH_PULL"
-  mkdir -p "$IMMICH_DIR"
-  download_file "$IMMICH_RELEASE_URL/example.env" "$IMMICH_EXAMPLE_ENV"
-  download_file "$IMMICH_RELEASE_URL/docker-compose.yml" "$IMMICH_COMPOSE"
-}
-
-# Postgres is initialised with the password, so it is generated once and then read back.
-get_db_password() {
-  local db_password
-  db_password="$(get_file_var "$IMMICH_ENV" DB_PASSWORD)"
-  echo "${db_password:-$(get_random_password)}"
-}
-
-# The release's own example.env with the four values this setup owns replaced.
-get_immich_env() {
-  grep -vE '^(UPLOAD_LOCATION|DB_DATA_LOCATION|TZ|DB_PASSWORD)=' "$IMMICH_EXAMPLE_ENV"
-  printf '%s\n' \
-    "UPLOAD_LOCATION=$(get_immich_upload_dir)" \
-    "DB_DATA_LOCATION=$IMMICH_DIR/postgres" \
-    "TZ=$TIMEZONE" \
-    "DB_PASSWORD=$(get_db_password)"
-}
-
-# Each external folder is mounted read-only at the same path it has on the Pi.
-get_compose_override() {
-  local external_dir path
-
-  if [[ -z "$IMMICH_EXTERNAL_DIRS" ]]; then
-    echo "services: {}"
-    return 0
-  fi
-
-  printf '%s\n' "services:" "  immich-server:" "    volumes:"
-
-  for external_dir in $IMMICH_EXTERNAL_DIRS; do
-    path="$DATA_DIR/$external_dir"
-    printf '      - "%s:%s:ro"\n' "$path" "$path"
-  done
-}
-
-# write_config_file <path> <content>: root-only, and a change means the containers have to be recreated.
-write_config_file() {
-  local path=$1 content=$2
-
-  if has_file_content "$path" "$content"; then
-    return 0
-  fi
-
-  mark_pending "$IMMICH_RECREATE"
-  (
-    umask 077
-    write_file "$path" "$content"
-  )
-}
+is_dir_empty() { [[ -z "$(ls -A "$1" 2>/dev/null)" ]]; }
 
 # The upload folder itself stays root's, so its contents cannot be renamed through the share.
 create_folders() {
@@ -104,26 +24,65 @@ create_folders() {
   done
 }
 
-# A moving tag such as v4 is only fetched again by an explicit pull.
-pull_if_downloaded() {
-  if ! is_pending "$IMMICH_PULL"; then
-    return 0
-  fi
+# get_missing_volumes <mounts>: the wanted volumes the app does not have, in the same format.
+get_missing_volumes() {
+  local mounts=$1 host_path container_path
 
-  log_step "pull the Immich images"
-  run_immich_compose pull
-  clear_pending "$IMMICH_PULL"
+  while read -r host_path container_path; do
+    if ! has_mount "$mounts" "$host_path" "$container_path"; then
+      echo "$host_path $container_path"
+    fi
+  done < <(get_immich_volumes)
 }
 
-start_if_config_changed() {
-  if ! is_pending "$IMMICH_RECREATE" && is_immich_running; then
-    log_skip "Immich unchanged"
+# print_move_steps <mounts>: Immich does not start on a folder that lacks the files it already knows.
+print_move_steps() {
+  local current_dir upload_dir
+  current_dir="$(get_mount_source "$1" "$IMMICH_UPLOAD_TARGET")"
+  upload_dir="$(get_immich_upload_dir)"
+
+  if [[ -z "$current_dir" || "$current_dir" == "$upload_dir" ]]; then
     return 0
   fi
 
-  log_step "start Immich (uploads in $(get_immich_upload_dir))"
-  run_immich_compose up -d --remove-orphans
-  clear_pending "$IMMICH_RECREATE"
+  if is_dir_empty "$current_dir" || ! is_dir_empty "$upload_dir"; then
+    return 0
+  fi
+
+  print_step "CasaOS: Immich > Stop"
+  print_step "sudo rsync -a $current_dir/ $upload_dir/"
+}
+
+print_steps() {
+  local mounts=$1 missing_volumes=$2 host_path container_path
+
+  if [[ -z "$mounts" ]]; then
+    log_warn "no container $IMMICH_CONTAINER: Immich is not installed"
+    print_step "CasaOS: App Store > Immich > Install > settings icon > $IMMICH_CONTAINER > Volumes"
+  else
+    print_move_steps "$mounts"
+    print_step "CasaOS: Immich > Settings > $IMMICH_CONTAINER > Volumes"
+  fi
+
+  while read -r host_path container_path; do
+    print_step "Volume: host $host_path, container $container_path"
+  done <<<"$missing_volumes"
+
+  print_step "Save"
+  print_step "sudo ./setup.sh immich"
+}
+
+report_volumes() {
+  local mounts missing_volumes
+  mounts="$(get_immich_mounts)"
+  missing_volumes="$(get_missing_volumes "$mounts")"
+
+  if [[ -z "$missing_volumes" ]]; then
+    log_skip "Immich volumes already set"
+    return 0
+  fi
+
+  print_steps "$mounts" "$missing_volumes"
 }
 
 main() {
@@ -135,21 +94,16 @@ main() {
     return 0
   fi
 
-  assert_var_set DATA_DIR DATA_OWNER TIMEZONE
+  assert_var_set DATA_DIR DATA_OWNER
   assert_system_settled
   assert_data_dir_ready
 
-  if ! docker compose version >/dev/null 2>&1; then
-    die "docker compose not found: run the casaos module first"
+  if ! has_command docker; then
+    die "docker not found: run the casaos module first"
   fi
 
-  assert_no_other_immich
-  download_compose_files
   create_folders
-  write_config_file "$IMMICH_ENV" "$(get_immich_env)"
-  write_config_file "$IMMICH_OVERRIDE" "$(get_compose_override)"
-  pull_if_downloaded
-  start_if_config_changed
+  report_volumes
 }
 
 main
