@@ -1,0 +1,59 @@
+{
+  "id": "pi-home-torrent-done",
+  "name": "Torrent: done",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "torrent-done",
+        "options": {}
+      },
+      "id": "9c3e7b1d-4f2a-4d68-8e17-2b5a9d0c3e01",
+      "name": "Torrent finished",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "d4a7c2e9-1b3f-4c5d-9e6a-7f8b0c1d2e01"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=notify Downloaded: {{ $json.body.name }}",
+        "cwd": "/"
+      },
+      "id": "9c3e7b1d-4f2a-4d68-8e17-2b5a9d0c3e02",
+      "name": "Tell Telegram",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Torrent finished": {
+      "main": [
+        [
+          {
+            "node": "Tell Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

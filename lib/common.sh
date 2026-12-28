@@ -6,7 +6,7 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$LIB_DIR")"
 
 # shellcheck disable=SC1090
-for helper in log assert fs state disk net data immich; do source "$LIB_DIR/$helper.sh"; done
+for helper in log assert fs state disk net data docker immich qbittorrent telegram automations; do source "$LIB_DIR/$helper.sh"; done
 unset helper
 
 # load_env_file <file>: read NAME=value lines literally. Unlike `source`, nothing in a value is
@@ -64,6 +64,8 @@ OPTIONAL_SETTINGS=(
   SAMBA_SHARE SAMBA_PASSWORD
   SHOULD_ADVERTISE_EXIT_NODE TAILSCALE_ADVERTISE_ROUTES
   SHOULD_ENABLE_PCIE_GEN3
+  QBITTORRENT_PORT QBITTORRENT_DOWNLOAD_DIR QBITTORRENT_USER QBITTORRENT_PASSWORD
+  N8N_PORT TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
 )
 
 set_optional_defaults() {
@@ -103,6 +105,14 @@ to_bool() {
 }
 
 has_command() { command -v "$1" >/dev/null; }
+
+# print_step <text>: one numbered step for the owner to do by hand.
+step_number=0
+
+print_step() {
+  step_number=$((step_number + 1))
+  log_warn "$step_number. $*"
+}
 
 # Never stop to ask: keep the existing version of a changed config file.
 run_apt_get() {

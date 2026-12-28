@@ -4,13 +4,6 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 UPLOADS_COPY=immich-uploads-copy
-step_number=0
-
-print_step() {
-  step_number=$((step_number + 1))
-  log_warn "$step_number. $*"
-}
-
 is_dir_empty() { [[ -z "$(ls -A "$1" 2>/dev/null)" ]]; }
 
 # The upload folder itself stays root's, so its contents cannot be renamed through the share.
@@ -111,9 +104,7 @@ main() {
   assert_system_settled
   assert_data_dir_ready
 
-  if ! has_command docker; then
-    die "docker not found: run the casaos module first"
-  fi
+  assert_docker
 
   create_folders
   report_volumes

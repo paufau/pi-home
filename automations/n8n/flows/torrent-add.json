@@ -1,0 +1,102 @@
+{
+  "id": "pi-home-torrent-add",
+  "name": "Torrent: add",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Download a torrent",
+        "formDescription": "A magnet link or the address of a .torrent file.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Link",
+              "placeholder": "magnet:?xt=... or https://.../file.torrent",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "torrent"
+        }
+      },
+      "id": "6f1d2c0a-5b7e-4a53-9a51-0c6b6b1e7a01",
+      "name": "Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "b1b0f6c4-2a0e-4f0b-8a52-6d3f2f8f4c01"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=add-torrent {{ $json.Link }}",
+        "cwd": "/"
+      },
+      "id": "6f1d2c0a-5b7e-4a53-9a51-0c6b6b1e7a02",
+      "name": "Add to qBittorrent",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=notify {{ $json.stdout || $json.stderr }}",
+        "cwd": "/"
+      },
+      "id": "6f1d2c0a-5b7e-4a53-9a51-0c6b6b1e7a03",
+      "name": "Tell Telegram",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "Add to qBittorrent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to qBittorrent": {
+      "main": [
+        [
+          {
+            "node": "Tell Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -72,3 +72,7 @@ get_advertised_routes() {
   routes="$(tailscale debug prefs 2>/dev/null | tr -d ' \n' | grep -o '"AdvertiseRoutes":\[[^]]*' | grep -oE '[0-9a-fA-F.:]+/[0-9]+' || true)"
   to_route_list "$routes"
 }
+
+# ---------- addresses ----------
+
+get_lan_ip() { ip -4 -o addr show dev "$LAN_IFACE" | awk '{ sub("/.*", "", $4); print $4; exit }'; }

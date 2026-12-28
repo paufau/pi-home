@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Which files the formatter covers.
 
-FORMAT_TARGETS=(setup.sh .githooks lib setup devtools)
+FORMAT_TARGETS=(setup.sh .githooks lib setup devtools automations)
 
 # Every shell script under the targets, one path per line (shfmt detects them by extension and shebang).
 get_script_files() {

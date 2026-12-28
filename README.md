@@ -16,6 +16,8 @@ Scripts that set up a Raspberry Pi 5 as the home server: the system runs from an
 | Data | `/mnt/data` with `Downloads`, `Photos`, `Music`, `Files`, `Documents` |
 | Photos | Immich from the CasaOS store, web UI on port 2283, uploads in `/mnt/data/Photos/Immich` |
 | Network share | Samba share `data` for `/mnt/data`, announced over mDNS by avahi |
+| Torrents | qBittorrent from the CasaOS store, web UI on port 8181, downloads in `/mnt/data/Downloads` |
+| Automations | n8n from the CasaOS store, web UI on port 5678; flows and their helpers in `automations/n8n`; reports through a Telegram bot |
 
 ## Modules
 
@@ -31,10 +33,12 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `data-dirs` | Creates the folders in `DATA_DIR` |
 | `immich` | Creates the Immich folders, copies photos Immich already holds into them, and prints the volumes to set in the CasaOS app. Skipped when `IMMICH_UPLOAD_DIR` is empty |
 | `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password. Skipped when `SAMBA_SHARE` is empty |
+| `qbittorrent` | Prints the port and volume to set in the CasaOS app, then sets the download folder and the "torrent finished" command in qBittorrent. Skipped when `QBITTORRENT_PORT` is empty |
+| `automations` | Creates an SSH key that may only run the helpers in `automations/n8n/helpers`, then imports that key and the flows from `automations/n8n/flows` into n8n and publishes them. Skipped when `N8N_PORT` is empty |
 | `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
 
-`tailscale`, `casaos`, `data-dirs`, `immich` and `samba` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
+`tailscale`, `casaos`, `data-dirs`, `immich`, `qbittorrent`, `samba` and `automations` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
 
 ## Deploying to a new Pi
 
@@ -68,7 +72,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 
    ```bash
    cd pi-home
-   sudo ./setup.sh tailscale casaos data-dirs immich samba static-ip
+   sudo ./setup.sh tailscale casaos data-dirs immich qbittorrent samba automations static-ip
    ```
 
    With an empty `TAILSCALE_AUTHKEY`, the `tailscale` module prints a login link and waits until you open it.
@@ -84,7 +88,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 
 `sudo ./setup.sh` with no arguments runs every module in the same order. On a Pi that still runs from the flash drive it stops after `ssd-boot`, because the next modules wait for the system to run from the SSD. Power off, remove the flash drive, power on and run the command again.
 
-In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the optional ones: without `IMMICH_*` the `immich` module is skipped, without `SAMBA_*` nothing is shared, and without the two Tailscale routing settings nothing is advertised. Values are read literally, and a comment must be on its own line.
+In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the optional ones: without `IMMICH_*` the `immich` module is skipped, without `SAMBA_*` nothing is shared, without `QBITTORRENT_*` the `qbittorrent` module is skipped, without `N8N_PORT` the `automations` module is skipped, and without the two Tailscale routing settings nothing is advertised. Values are read literally, and a comment must be on its own line.
 
 Every module is safe to run again. A re-run with unchanged settings changes nothing and leaves `eth0` alone.
 
@@ -97,6 +101,8 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 | CasaOS | `http://192.168.100.101` | `http://pihome` |
 | SSH | `ssh admin@192.168.100.101` | `ssh admin@pihome` |
 | Immich | `http://192.168.100.101:2283` | `http://pihome:2283` |
+| qBittorrent | `http://192.168.100.101:8181` | `http://pihome:8181` |
+| n8n | `http://192.168.100.101:5678` | `http://pihome:5678` |
 | Apps installed in CasaOS | `http://192.168.100.101:<port>` | `http://pihome:<port>` |
 | Network share | `smb://192.168.100.101/data` | `smb://pihome/data` |
 
@@ -120,6 +126,25 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 2. `sudo ./setup.sh tailscale`
 3. Tailscale admin console: **Machines → pihome → Edit route settings** → approve.
 4. Exit node, on the phone or laptop: Tailscale → **Exit node → pihome**.
+
+## Torrents
+
+1. `.env`: the `QBITTORRENT_*` settings from `.env.example`.
+2. `sudo ./setup.sh qbittorrent`
+3. Follow the printed steps. Repeat from step 2 until nothing is printed.
+
+## Automations
+
+| Flow | Start | Result |
+|---|---|---|
+| `torrent-add` | the form at `http://192.168.100.101:5678/form/torrent`: a magnet link or the address of a `.torrent` file | qBittorrent downloads it; Telegram: `Torrent added` |
+| `torrent-done` | qBittorrent, when a torrent finishes | Telegram: `Downloaded: <name>` |
+
+1. `.env`: `N8N_PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+2. `sudo ./setup.sh qbittorrent automations`
+3. Follow the printed steps.
+
+A flow changed in the n8n editor is replaced the next time its file in `automations/n8n/flows` changes. To keep an edit, export the flow from n8n into that file.
 
 ## Photos in Immich
 

@@ -29,13 +29,15 @@ is_power_stable() { vcgencmd get_throttled | grep -qx 'throttled=0x0'; }
 is_pcie_gen3_active() { grep -qs '^8\.0 GT/s' /sys/bus/pci/devices/*/current_link_speed; }
 # "AER: enabled with IRQ" is logged on every boot; only the error reports count.
 has_no_pcie_errors() { ! dmesg | grep -qiE 'AER: .*error'; }
+is_qbittorrent_ui_up() { curl -fsS --max-time 5 -o /dev/null "$(get_qbittorrent_url)/"; }
+is_telegram_token_valid() { call_telegram getMe; }
+is_torrent_form_up() { curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$N8N_PORT/form/torrent"; }
 is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
 is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
 is_port_in_use() { ss -lntuH "sport = :$1" | grep -q .; }
 is_forwarding_on() { grep -qx 1 /proc/sys/net/ipv4/ip_forward; }
 has_wanted_routes() { [[ "$(get_advertised_routes)" == "$(get_wanted_routes)" ]]; }
-is_container_running() { [[ "$(docker container inspect -f '{{.State.Running}}' "$1")" == true ]]; }
 is_owned_by() { [[ "$(stat -c %U "$1")" == "$2" ]]; }
 
 check_boot() {
@@ -144,6 +146,36 @@ check_samba() {
   check "SMB listening on :445" is_port_in_use 445
 }
 
+check_qbittorrent() {
+  local download_dir
+
+  if [[ -z "$QBITTORRENT_PORT" ]]; then
+    return 0
+  fi
+
+  download_dir="$(get_qbittorrent_download_dir)"
+
+  echo "qBittorrent"
+  check "$QBITTORRENT_CONTAINER running" is_container_running "$QBITTORRENT_CONTAINER"
+  check "Web UI port is $QBITTORRENT_PORT in the container and outside" is_qbittorrent_port_set
+  check "Web UI answers on :$QBITTORRENT_PORT" is_qbittorrent_ui_up
+  check "volume $download_dir -> $download_dir" has_qbittorrent_download_mount
+  check "login with QBITTORRENT_USER and QBITTORRENT_PASSWORD" open_qbittorrent_session
+  check "download folder and finish command set" has_wanted_qbittorrent_preferences
+}
+
+check_automations() {
+  if [[ -z "$N8N_PORT" ]]; then
+    return 0
+  fi
+
+  echo "Automations"
+  check "n8n answers on :$N8N_PORT" is_n8n_up
+  check "n8n key runs only the helpers, as $DATA_OWNER" is_n8n_key_authorized
+  check "Telegram accepts TELEGRAM_BOT_TOKEN" is_telegram_token_valid
+  check "flow torrent-add published (its form answers)" is_torrent_form_up
+}
+
 # An interrupted module leaves a pending marker; the Pi can look healthy while a step is still owed.
 check_setup() {
   echo "Setup"
@@ -162,6 +194,8 @@ main() {
   check_data_dirs
   check_immich
   check_samba
+  check_qbittorrent
+  check_automations
   check_setup
 
   if [[ $has_any_check_failed == true ]]; then
