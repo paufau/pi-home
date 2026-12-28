@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Creates the Immich folders in $DATA_DIR and prints the volumes to set in the CasaOS app.
+# Creates the Immich folders in $DATA_DIR, copies existing uploads there and prints the volumes
+# to set in the CasaOS app.
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
+UPLOADS_COPY=immich-uploads-copy
 step_number=0
 
 print_step() {
@@ -35,22 +37,28 @@ get_missing_volumes() {
   done < <(get_immich_volumes)
 }
 
-# print_move_steps <mounts>: Immich does not start on a folder that lacks the files it already knows.
-print_move_steps() {
+# copy_uploads <mounts>: Immich does not start on a folder that lacks the files it already knows,
+# so they are copied before the volume is changed. The old folder is left as it is.
+copy_uploads() {
   local current_dir upload_dir
   current_dir="$(get_mount_source "$1" "$IMMICH_UPLOAD_TARGET")"
   upload_dir="$(get_immich_upload_dir)"
 
-  if [[ -z "$current_dir" || "$current_dir" == "$upload_dir" ]]; then
+  if [[ -z "$current_dir" || "$current_dir" == "$upload_dir" ]] || is_dir_empty "$current_dir"; then
     return 0
   fi
 
-  if is_dir_empty "$current_dir" || ! is_dir_empty "$upload_dir"; then
+  # A non-empty target is a finished copy, unless the last run died in the middle of one.
+  if ! is_dir_empty "$upload_dir" && ! is_pending "$UPLOADS_COPY"; then
     return 0
   fi
 
-  print_step "CasaOS: Immich > Stop"
-  print_step "sudo rsync -a $current_dir/ $upload_dir/"
+  mark_pending "$UPLOADS_COPY"
+  log_step "stop $IMMICH_CONTAINER"
+  docker stop "$IMMICH_CONTAINER" >/dev/null
+  log_step "copy $current_dir to $upload_dir"
+  cp -a "$current_dir/." "$upload_dir/"
+  clear_pending "$UPLOADS_COPY"
 }
 
 print_steps() {
@@ -60,12 +68,16 @@ print_steps() {
     log_warn "no container $IMMICH_CONTAINER: Immich is not installed"
     print_step "CasaOS: App Store > Immich > Install > settings icon > $IMMICH_CONTAINER > Volumes"
   else
-    print_move_steps "$mounts"
     print_step "CasaOS: Immich > Settings > $IMMICH_CONTAINER > Volumes"
   fi
 
+  # The upload row already exists in the app: a second row for the same container path would be wrong.
   while read -r host_path container_path; do
-    print_step "Volume: host $host_path, container $container_path"
+    if [[ "$container_path" == "$IMMICH_UPLOAD_TARGET" ]]; then
+      print_step "Row with container $container_path: change host to $host_path (do not add a row)"
+    else
+      print_step "Add a row: host $host_path, container $container_path"
+    fi
   done <<<"$missing_volumes"
 
   print_step "Save"
@@ -82,6 +94,7 @@ report_volumes() {
     return 0
   fi
 
+  copy_uploads "$mounts"
   print_steps "$mounts" "$missing_volumes"
 }
 

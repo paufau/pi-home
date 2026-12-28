@@ -29,7 +29,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `tailscale` | Installs Tailscale and joins the tailnet. Advertises the Pi as an exit node (`SHOULD_ADVERTISE_EXIT_NODE`) and as a router for `TAILSCALE_ADVERTISE_ROUTES`; both are off by default |
 | `casaos` | Installs CasaOS |
 | `data-dirs` | Creates the folders in `DATA_DIR` |
-| `immich` | Creates the Immich folders and prints the volumes to set in the CasaOS app. Skipped when `IMMICH_UPLOAD_DIR` is empty |
+| `immich` | Creates the Immich folders, copies photos Immich already holds into them, and prints the volumes to set in the CasaOS app. Skipped when `IMMICH_UPLOAD_DIR` is empty |
 | `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password. Skipped when `SAMBA_SHARE` is empty |
 | `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
