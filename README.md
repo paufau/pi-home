@@ -137,7 +137,7 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 
 | Flow | Start | Result |
 |---|---|---|
-| `torrent-add` | the form at `http://192.168.100.101:5678/form/torrent`: a magnet link or the address of a `.torrent` file | qBittorrent downloads it; Telegram: `Torrent added` |
+| `torrent-add` | the form at `http://192.168.100.101:5678/form/torrent`: a magnet link or the address of a `.torrent` file | qBittorrent downloads it; Telegram: `Torrent added: <name>`, or the reason qBittorrent gave |
 | `torrent-done` | qBittorrent, when a torrent finishes | Telegram: `Downloaded: <name>` |
 
 1. `.env`: `N8N_PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
