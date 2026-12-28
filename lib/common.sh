@@ -57,6 +57,14 @@ assert_env_complete() {
   done
 }
 
+# Settings that may be left out of .env: a missing one is empty, which switches its feature off.
+OPTIONAL_SETTINGS=(IMMICH_UPLOAD_DIR IMMICH_EXTERNAL_DIRS SAMBA_SHARE SAMBA_PASSWORD)
+
+set_optional_defaults() {
+  local name
+  for name in "${OPTIONAL_SETTINGS[@]}"; do printf -v "$name" '%s' ''; done
+}
+
 # .env is the only config file. It is parsed, never executed.
 # Plain shell variables on purpose: not exported, so the Tailscale key does not leak into child processes.
 load_config() {
@@ -64,6 +72,7 @@ load_config() {
     die ".env not found: cp .env.example .env and fill it in"
   fi
 
+  set_optional_defaults
   load_env_file "$ROOT_DIR/.env"
   assert_env_complete
 }

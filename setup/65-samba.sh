@@ -95,7 +95,13 @@ apply_password() {
 main() {
   load_config
   assert_root
-  assert_var_set SAMBA_SHARE DATA_DIR DATA_OWNER
+
+  if [[ -z "$SAMBA_SHARE" ]]; then
+    log_skip "no network share (SAMBA_SHARE is empty)"
+    return 0
+  fi
+
+  assert_var_set DATA_DIR DATA_OWNER
   assert_system_settled
   assert_data_dir_ready
   install_packages samba avahi-daemon

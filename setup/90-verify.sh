@@ -121,6 +121,10 @@ check_immich() {
 }
 
 check_samba() {
+  if [[ -z "$SAMBA_SHARE" ]]; then
+    return 0
+  fi
+
   echo "Network share"
   check "smbd running" systemctl is-active smbd
   check "avahi-daemon running (mDNS announcement)" systemctl is-active avahi-daemon

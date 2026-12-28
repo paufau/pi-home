@@ -30,7 +30,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `casaos` | Installs CasaOS |
 | `data-dirs` | Creates the folders in `DATA_DIR` |
 | `immich` | Installs Immich with uploads in `IMMICH_UPLOAD_DIR` and mounts `IMMICH_EXTERNAL_DIRS` into it. Skipped when `IMMICH_UPLOAD_DIR` is empty |
-| `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password |
+| `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password. Skipped when `SAMBA_SHARE` is empty |
 | `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
 
@@ -84,7 +84,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 
 `sudo ./setup.sh` with no arguments runs every module in the same order. On a Pi that still runs from the flash drive it stops after `ssd-boot`, because the next modules wait for the system to run from the SSD. Power off, remove the flash drive, power on and run the command again.
 
-In `.env`, write one `NAME=value` per line. Values are read literally, and a comment must be on its own line.
+In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the `IMMICH_*` and `SAMBA_*` ones: without them Immich is not installed and nothing is shared. Values are read literally, and a comment must be on its own line.
 
 Every module is safe to run again. A re-run with unchanged settings changes nothing and leaves `eth0` alone.
 
