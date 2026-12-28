@@ -24,7 +24,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | Module | What it does |
 |---|---|
 | `system` | `apt update` and `full-upgrade`, timezone, locale |
-| `power` | Sets `usb_max_current_enable=1`. Skipped when `SHOULD_ENABLE_USB_MAX_CURRENT=false` |
+| `power` | Sets `usb_max_current_enable=1`; skipped when `SHOULD_ENABLE_USB_MAX_CURRENT=false`. Sets the PCIe link to Gen 3 when `SHOULD_ENABLE_PCIE_GEN3=true` and back to Gen 2 when it is `false` |
 | `ssd-boot` | Sets the bootloader boot order and clones the running system to the SSD with [rpi-clone](https://github.com/geerlingguy/rpi-clone). Skipped when `SSD_DEVICE` is empty |
 | `tailscale` | Installs Tailscale and joins the tailnet. Advertises the Pi as an exit node (`SHOULD_ADVERTISE_EXIT_NODE`) and as a router for `TAILSCALE_ADVERTISE_ROUTES`; both are off by default |
 | `casaos` | Installs CasaOS |

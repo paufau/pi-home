@@ -26,6 +26,8 @@ has_no_pending_work() { ! compgen -G "$STATE_DIR/pending-*"; }
 is_usb_max_current_on() { vcgencmd get_config usb_max_current_enable | grep -qx 'usb_max_current_enable=1'; }
 # throttled=0x0: no under-voltage and no throttling since boot.
 is_power_stable() { vcgencmd get_throttled | grep -qx 'throttled=0x0'; }
+is_pcie_gen3_active() { grep -qs '^8\.0 GT/s' /sys/bus/pci/devices/*/current_link_speed; }
+has_no_pcie_errors() { ! dmesg | grep -q 'AER:'; }
 is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
 is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
@@ -59,6 +61,11 @@ check_power() {
   fi
 
   check "no under-voltage or throttling since boot" is_power_stable
+
+  if [[ "$SHOULD_ENABLE_PCIE_GEN3" == true ]]; then
+    check "PCIe link at Gen 3 (8.0 GT/s)" is_pcie_gen3_active
+    check "no PCIe link errors since boot" has_no_pcie_errors
+  fi
 }
 
 check_network() {
