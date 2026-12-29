@@ -6,7 +6,7 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$LIB_DIR")"
 
 # shellcheck disable=SC1090
-for helper in log assert fs state disk net data docker immich qbittorrent telegram automations; do source "$LIB_DIR/$helper.sh"; done
+for helper in log assert fs state disk net data docker immich qbittorrent telegram automations music; do source "$LIB_DIR/$helper.sh"; done
 unset helper
 
 # load_env_file <file>: read NAME=value lines literally. Unlike `source`, nothing in a value is
@@ -66,6 +66,7 @@ OPTIONAL_SETTINGS=(
   SHOULD_ENABLE_PCIE_GEN3
   QBITTORRENT_PORT QBITTORRENT_DOWNLOAD_DIR QBITTORRENT_USER QBITTORRENT_PASSWORD
   N8N_PORT TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID
+  YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET MUSIC_SYNC_DIR MUSIC_LOG_LEVEL
 )
 
 set_optional_defaults() {
@@ -123,6 +124,17 @@ run_apt_get() {
 }
 
 install_packages() { run_apt_get install "$@"; }
+
+# install_missing_packages <name...>: for packages named after the command they bring.
+install_missing_packages() {
+  local name
+
+  for name in "$@"; do
+    if ! has_command "$name"; then
+      install_packages "$name"
+    fi
+  done
+}
 
 # run_installer <url> <args...>: download an install script and run it with bash.
 run_installer() {

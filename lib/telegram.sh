@@ -6,5 +6,5 @@
 call_telegram() {
   local method=$1
   shift
-  curl -fsS --max-time 15 -o /dev/null -K - "$@" <<<"url = \"https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/$method\""
+  to_curl_option url "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/$method" | curl -fsS --max-time 15 -o /dev/null -K - "$@"
 }

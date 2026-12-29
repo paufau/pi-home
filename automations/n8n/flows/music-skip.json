@@ -1,0 +1,102 @@
+{
+  "id": "pi-home-music-skip",
+  "name": "Music: skip",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Do not download a track",
+        "formDescription": "A part of the artist and title that only one liked track has, or a YouTube link.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Track",
+              "placeholder": "Hatari - Fuck You or https://music.youtube.com/watch?v=...",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "music-skip"
+        }
+      },
+      "id": "7d2e9a4b-6c1f-4e83-b5a7-1f3c8d0e6b11",
+      "name": "Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7d2e9a4b-6c1f-4e83-b5a7-1f3c8d0e6b01"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=skip-music {{ $json.Track }}",
+        "cwd": "/"
+      },
+      "id": "7d2e9a4b-6c1f-4e83-b5a7-1f3c8d0e6b12",
+      "name": "Add to the skip list",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=notify {{ $json.stdout || $json.stderr }}",
+        "cwd": "/"
+      },
+      "id": "7d2e9a4b-6c1f-4e83-b5a7-1f3c8d0e6b13",
+      "name": "Tell Telegram",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "Add to the skip list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to the skip list": {
+      "main": [
+        [
+          {
+            "node": "Tell Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

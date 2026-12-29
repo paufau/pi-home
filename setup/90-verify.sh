@@ -31,13 +31,14 @@ is_pcie_gen3_active() { grep -qs '^8\.0 GT/s' /sys/bus/pci/devices/*/current_lin
 has_no_pcie_errors() { ! dmesg | grep -qiE 'AER: .*error'; }
 is_qbittorrent_ui_up() { curl -fsS --max-time 5 -o /dev/null "$(get_qbittorrent_url)/"; }
 is_telegram_token_valid() { call_telegram getMe; }
-is_torrent_form_up() { curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$N8N_PORT/form/torrent"; }
+is_n8n_form_up() { curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$N8N_PORT/form/$1"; }
 is_internet_reachable() { ping -c1 -W3 8.8.8.8; }
 has_no_reboot_pending() { [[ -z "$(get_reboot_reason)" ]]; }
 is_share_defined() { testparm -s 2>/dev/null | grep -qxF "[$1]"; }
 is_port_in_use() { ss -lntuH "sport = :$1" | grep -q .; }
 is_forwarding_on() { grep -qx 1 /proc/sys/net/ipv4/ip_forward; }
 has_wanted_routes() { [[ "$(get_advertised_routes)" == "$(get_wanted_routes)" ]]; }
+is_yt_dlp_usable() { "$YT_DLP" --version; }
 is_owned_by() { [[ "$(stat -c %U "$1")" == "$2" ]]; }
 
 check_boot() {
@@ -173,8 +174,23 @@ check_automations() {
   check "n8n answers on :$N8N_PORT" is_n8n_up
   check "n8n key runs only the helpers, as $DATA_OWNER" is_n8n_key_authorized
   check "Telegram accepts TELEGRAM_BOT_TOKEN" is_telegram_token_valid
-  check "flow torrent-add published (its form answers)" is_torrent_form_up
+  check "flow torrent-add published (its form answers)" is_n8n_form_up torrent
   check "n8n builds its links with $(get_n8n_public_url)" is_n8n_url_set
+}
+
+check_music() {
+  if [[ -z "$YOUTUBE_CLIENT_ID" ]]; then
+    return 0
+  fi
+
+  echo "Music"
+  check "yt-dlp runs" is_yt_dlp_usable
+  check "$(get_music_dir) exists" test -d "$(get_music_dir)"
+  check "YouTube login valid" is_youtube_login_valid
+
+  if [[ -n "$N8N_PORT" ]]; then
+    check "flow music-skip published (its form answers)" is_n8n_form_up music-skip
+  fi
 }
 
 # An interrupted module leaves a pending marker; the Pi can look healthy while a step is still owed.
@@ -198,6 +214,7 @@ main() {
   check_samba
   check_qbittorrent
   check_automations
+  check_music
   check_setup
 
   if [[ $has_any_check_failed == true ]]; then

@@ -35,3 +35,11 @@ download_file() {
   local url=$1 path=$2
   curl -fsSL "$url" -o "$path"
 }
+
+# to_curl_option <option> <value>: a line for `curl -K -`, so a secret is never an argument.
+to_curl_option() {
+  local value=$2
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  echo "$1 = \"$value\""
+}

@@ -131,9 +131,7 @@ main() {
     return 0
   fi
 
-  if ! has_command jq; then
-    install_packages jq
-  fi
+  install_missing_packages jq
 
   create_key
   authorize_key

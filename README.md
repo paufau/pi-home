@@ -17,6 +17,7 @@ Scripts that set up a Raspberry Pi 5 as the home server: the system runs from an
 | Photos | Immich from the CasaOS store, web UI on port 2283, uploads in `/mnt/data/Photos/Immich` |
 | Network share | Samba share `data` for `/mnt/data`, announced over mDNS by avahi |
 | Torrents | qBittorrent from the CasaOS store, web UI on port 8181, downloads in `/mnt/data/Downloads` |
+| Music | the liked music of a YouTube Music account, copied every night to `/mnt/data/Music/YTMusic` |
 | Automations | n8n from the CasaOS store, web UI on port 5678; flows and their helpers in `automations/n8n`; reports through a Telegram bot |
 
 ## Modules
@@ -35,10 +36,11 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 | `samba` | Shares `DATA_DIR` over SMB as `SAMBA_SHARE`. Open to everyone when `SAMBA_PASSWORD` is empty, otherwise `DATA_OWNER` logs in with that password. Skipped when `SAMBA_SHARE` is empty |
 | `qbittorrent` | Prints the port and volume to set in the CasaOS app, then sets the download folder and the "torrent finished" command in qBittorrent. Skipped when `QBITTORRENT_PORT` is empty |
 | `automations` | Creates an SSH key that may only run the helpers in `automations/n8n/helpers`, then imports that key and the flows from `automations/n8n/flows` into n8n and publishes them. Skipped when `N8N_PORT` is empty |
+| `music` | Installs yt-dlp and deno, creates `MUSIC_SYNC_DIR` and logs in to YouTube through a printed link. Skipped when `YOUTUBE_CLIENT_ID` is empty |
 | `static-ip` | Gives `LAN_IFACE` the static address `LAN_ADDR`, or returns it to DHCP when `LAN_MODE=dhcp` |
 | `verify` | Read-only health check, changes nothing |
 
-`tailscale`, `casaos`, `data-dirs`, `immich`, `qbittorrent`, `samba` and `automations` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
+`tailscale`, `casaos`, `data-dirs`, `immich`, `qbittorrent`, `samba`, `automations` and `music` refuse to run while a reboot is pending or while the system still runs from a drive other than `SSD_DEVICE`, so nothing is installed on the drive that is about to be removed.
 
 ## Deploying to a new Pi
 
@@ -72,7 +74,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 
    ```bash
    cd pi-home
-   sudo ./setup.sh tailscale casaos data-dirs immich qbittorrent samba automations static-ip
+   sudo ./setup.sh tailscale casaos data-dirs immich qbittorrent samba automations music static-ip
    ```
 
    With an empty `TAILSCALE_AUTHKEY`, the `tailscale` module prints a login link and waits until you open it.
@@ -88,7 +90,7 @@ Each module is one step and can be run alone, as a word or as a flag: `sudo ./se
 
 `sudo ./setup.sh` with no arguments runs every module in the same order. On a Pi that still runs from the flash drive it stops after `ssd-boot`, because the next modules wait for the system to run from the SSD. Power off, remove the flash drive, power on and run the command again.
 
-In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the optional ones: without `IMMICH_*` the `immich` module is skipped, without `SAMBA_*` nothing is shared, without `QBITTORRENT_*` the `qbittorrent` module is skipped, without `N8N_PORT` the `automations` module is skipped, and without the two Tailscale routing settings nothing is advertised. Values are read literally, and a comment must be on its own line.
+In `.env`, write one `NAME=value` per line. Every setting from `.env.example` must be present, except the optional ones: without `IMMICH_*` the `immich` module is skipped, without `SAMBA_*` nothing is shared, without `QBITTORRENT_*` the `qbittorrent` module is skipped, without `N8N_PORT` the `automations` module is skipped, without `YOUTUBE_CLIENT_ID` the `music` module is skipped, and without the two Tailscale routing settings nothing is advertised. Values are read literally, and a comment must be on its own line.
 
 Every module is safe to run again. A re-run with unchanged settings changes nothing and leaves `eth0` alone.
 
@@ -139,12 +141,39 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 |---|---|---|
 | `torrent-add` | the form at `http://192.168.100.101:5678/form/torrent`: a magnet link or the address of a `.torrent` file | qBittorrent downloads it; Telegram: `Torrent added: <name>`, or the reason qBittorrent gave |
 | `torrent-done` | qBittorrent, when a torrent finishes | Telegram: `Downloaded: <name>` |
+| `music-sync` | every night at 04:00 | every liked track without a file in `/mnt/data/Music/YTMusic` is downloaded, unless it is on the skip list; Telegram: the tracks that could not be downloaded, each once; with `MUSIC_LOG_LEVEL=debug` also `Music sync finished: <n> added` |
+| `music-skip` | the form at `http://192.168.100.101:5678/form/music-skip`: a part of the artist and title that only one liked track has, or a YouTube link | the track is on the skip list; Telegram: `Will not be downloaded: <name>`, or why not |
 
 1. `.env`: `N8N_PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
 2. `sudo ./setup.sh qbittorrent automations`
 3. Follow the printed steps.
 
 A flow changed in the n8n editor is replaced the next time its file in `automations/n8n/flows` changes. To keep an edit, export the flow from n8n into that file.
+
+## Music
+
+1. Google Cloud console: create a project.
+2. **APIs & Services → Library → YouTube Data API v3 → Enable**.
+3. **Google Auth Platform → Audience**: External, then **Publish app**.
+4. **Google Auth Platform → Clients → Create client → TVs and Limited Input devices**.
+5. `.env`: `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`.
+6. `sudo ./setup.sh automations music`
+7. Open the printed link and confirm.
+8. Follow the printed steps.
+
+Removing a like removes nothing. A deleted file is downloaded again the next night. To remove a track:
+
+1. `http://192.168.100.101:5678/form/music-skip`
+2. Delete the file.
+
+The skip list is `/var/lib/pi-home/music/skipped`, one track per line.
+
+A track that Telegram reports as `Sign in to confirm your age`, on a Mac with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and the browser logged in to YouTube:
+
+```bash
+yt-dlp --cookies-from-browser chrome -f bestaudio -x --embed-metadata --embed-thumbnail \
+  -o "/Volumes/data/Music/YTMusic/%(artist,uploader)s - %(title)s.%(ext)s" "<link>"
+```
 
 ## Photos in Immich
 

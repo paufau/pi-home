@@ -69,9 +69,7 @@ main() {
 
   assert_docker
 
-  if ! has_command jq; then
-    install_packages jq
-  fi
+  install_missing_packages jq
 
   create_data_dir "$(get_qbittorrent_download_dir)"
 
