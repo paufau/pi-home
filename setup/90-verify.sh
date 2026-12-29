@@ -190,6 +190,7 @@ check_music() {
 
   if [[ -n "$N8N_PORT" ]]; then
     check "flow music-skip published (its form answers)" is_n8n_form_up music-skip
+    check "flow music-missing published (its form answers)" is_n8n_form_up music-missing
   fi
 }
 

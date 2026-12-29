@@ -141,7 +141,8 @@ The examples use the default `LAN_ADDR` (`192.168.100.101`), the hostname `pihom
 |---|---|---|
 | `torrent-add` | the form at `http://192.168.100.101:5678/form/torrent`: a magnet link or the address of a `.torrent` file | qBittorrent downloads it; Telegram: `Torrent added: <name>`, or the reason qBittorrent gave |
 | `torrent-done` | qBittorrent, when a torrent finishes | Telegram: `Downloaded: <name>` |
-| `music-sync` | every night at 04:00 | every liked track without a file in `/mnt/data/Music/YTMusic` is downloaded, unless it is on the skip list; Telegram: the tracks that could not be downloaded, each once; with `MUSIC_LOG_LEVEL=debug` also `Music sync finished: <n> added` |
+| `music-sync` | every night at 04:00 | every liked track without a file in `/mnt/data/Music/YTMusic` is downloaded, unless it is on the skip list; Telegram: how many tracks could not be downloaded and why, when a track failed that had not failed the night before; with `MUSIC_LOG_LEVEL=debug` also `Music sync finished: <n> added` |
+| `music-missing` | the form at `http://192.168.100.101:5678/form/music-missing`: empty, or a part of the artist and title | Telegram: every liked track without a file that is not on the skip list, with its link and the reason the last sync gave |
 | `music-skip` | the form at `http://192.168.100.101:5678/form/music-skip`: a part of the artist and title that only one liked track has, or a YouTube link | the track is on the skip list; Telegram: `Will not be downloaded: <name>`, or why not |
 
 1. `.env`: `N8N_PORT`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
@@ -166,9 +167,9 @@ Removing a like removes nothing. A deleted file is downloaded again the next nig
 1. `http://192.168.100.101:5678/form/music-skip`
 2. Delete the file.
 
-The skip list is `/var/lib/pi-home/music/skipped`, one track per line.
+The skip list is `/var/lib/pi-home/music/skipped`, one track per line. What yt-dlp printed during the last 14 syncs is in `/var/lib/pi-home/music/logs`.
 
-A track that Telegram reports as `Sign in to confirm your age`, on a Mac with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and the browser logged in to YouTube:
+A track that `music-missing` lists with `Sign in to confirm your age`, on a Mac with [yt-dlp](https://github.com/yt-dlp/yt-dlp) and the browser logged in to YouTube:
 
 ```bash
 yt-dlp --cookies-from-browser chrome -f bestaudio -x --embed-metadata --embed-thumbnail \

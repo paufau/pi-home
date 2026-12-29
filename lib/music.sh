@@ -13,10 +13,16 @@ MUSIC_TOKEN_FILE="$MUSIC_STATE_DIR/refresh-token"
 # Lines of "<video id><tab><file name>" and "<video id><tab><name>".
 MUSIC_INDEX_FILE="$MUSIC_STATE_DIR/downloaded"
 MUSIC_SKIPPED_FILE="$MUSIC_STATE_DIR/skipped"
-MUSIC_REPORTED_FILE="$MUSIC_STATE_DIR/reported"
+# What yt-dlp has finished and the index does not hold yet: "<video id><tab><path>".
+MUSIC_ADDED_FILE="$MUSIC_STATE_DIR/added"
+# The tracks the last sync could not download: "<video id><tab><reason>".
+MUSIC_FAILED_FILE="$MUSIC_STATE_DIR/failed"
+# What yt-dlp printed, one file per sync that had something to download.
+MUSIC_LOG_DIR="$MUSIC_STATE_DIR/logs"
 MUSIC_LOCK_FILE="$MUSIC_STATE_DIR/lock"
 MUSIC_TOOLS_DIR=/opt/pi-home/bin
 YT_DLP="$MUSIC_TOOLS_DIR/yt-dlp"
+YOUTUBE_MUSIC_URL=https://music.youtube.com/watch?v=
 
 get_music_dir() { echo "$DATA_DIR/$MUSIC_SYNC_DIR"; }
 
@@ -78,4 +84,22 @@ get_liked_music() {
       return 0
     fi
   done
+}
+
+# get_present_music_ids: the downloaded tracks whose file is still there.
+get_present_music_ids() {
+  local music_dir id file
+  music_dir="$(get_music_dir)"
+
+  while IFS=$'\t' read -r id file; do
+    if [[ -f "$music_dir/$file" ]]; then
+      echo "$id"
+    fi
+  done <"$MUSIC_INDEX_FILE"
+}
+
+# get_missing_music_ids <liked>: liked, without a file and not on the skip list.
+get_missing_music_ids() {
+  touch "$MUSIC_INDEX_FILE" "$MUSIC_SKIPPED_FILE"
+  cut -f 1 <<<"$1" | grep -vxFf <(get_present_music_ids) | grep -vxFf <(cut -f 1 "$MUSIC_SKIPPED_FILE") || true
 }

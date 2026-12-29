@@ -1,0 +1,102 @@
+{
+  "id": "pi-home-music-missing",
+  "name": "Music: missing",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Liked tracks without a file",
+        "formDescription": "The list goes to Telegram, each track with its link and the reason of the last sync.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Only names with",
+              "placeholder": "empty: every track",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {
+          "path": "music-missing"
+        }
+      },
+      "id": "5b1c7e3a-9d24-4f60-8a1e-2c6d4f0b7e11",
+      "name": "Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5b1c7e3a-9d24-4f60-8a1e-2c6d4f0b7e01"
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=missing-music {{ $json['Only names with'] }}",
+        "cwd": "/"
+      },
+      "id": "5b1c7e3a-9d24-4f60-8a1e-2c6d4f0b7e12",
+      "name": "List the missing tracks",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "privateKey",
+        "command": "=notify {{ $json.stdout || $json.stderr }}",
+        "cwd": "/"
+      },
+      "id": "5b1c7e3a-9d24-4f60-8a1e-2c6d4f0b7e13",
+      "name": "Tell Telegram",
+      "type": "n8n-nodes-base.ssh",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "sshPrivateKey": {
+          "id": "pi-home-ssh",
+          "name": "pi-home"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "List the missing tracks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the missing tracks": {
+      "main": [
+        [
+          {
+            "node": "Tell Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
